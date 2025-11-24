@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#6366f1">
+    <title>QRScan Pro | Advanced QR Code Scanner</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+    <style>
+        /* আগের CSS স্টাইলগুলো হুবহু একই রাখা হয়েছে */
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --secondary: #f43f5e;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --dark: #1e293b;
+            --light: #f8fafc;
+            --gray: #64748b;
+            --border: #e2e8f0;
+            --shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            --gradient: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+            --safe-area-inset-top: env(safe-area-inset-top);
+            --safe-area-inset-bottom: env(safe-area-inset-bottom);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background: var(--light); color: var(--dark); line-height: 1.6; min-height: 100vh; display: flex; flex-direction: column; padding-top: var(--safe-area-inset-top); padding-bottom: var(--safe-area-inset-bottom); }
+        .container { max-width: 1200px; margin: 0 auto; padding: 0 20px; }
+        
+        header { background: rgba(255, 255, 255, 0.95); box-shadow: var(--shadow); position: sticky; top: 0; z-index: 100; backdrop-filter: blur(10px); }
+        .navbar { display: flex; justify-content: space-between; align-items: center; padding: 1rem 0; min-height: 60px; }
+        .logo { display: flex; align-items: center; gap: 10px; font-size: 1.3rem; font-weight: 700; color: var(--primary); }
+        .logo i { font-size: 1.5rem; }
+        .nav-links { display: flex; gap: 1.5rem; }
+        .nav-links a { text-decoration: none; color: var(--gray); font-weight: 500; transition: color 0.3s; }
+        .nav-links a:hover, .nav-links a.active { color: var(--primary); }
+        .mobile-menu { display: none; background: none; border: none; font-size: 1.5rem; color: var(--dark); cursor: pointer; }
+
+        .hero { padding: 3rem 0; text-align: center; background: var(--gradient); color: white; margin-bottom: 2rem; }
+        .hero h1 { font-size: 2.2rem; margin-bottom: 1rem; font-weight: 800; }
+        
+        .scanner-section { padding: 2rem 0; }
+        .scanner-container { max-width: 500px; margin: 0 auto; background: white; border-radius: 20px; padding: 1.5rem; box-shadow: var(--shadow); text-align: center; }
+        .scanner-title { font-size: 1.5rem; margin-bottom: 1.5rem; color: var(--dark); display: flex; align-items: center; justify-content: center; gap: 10px; }
+        .scanner-wrapper { position: relative; width: 100%; max-width: 400px; margin: 0 auto 1.5rem; border-radius: 16px; overflow: hidden; background: var(--dark); aspect-ratio: 1; }
+        #video { width: 100%; height: 100%; object-fit: cover; display: block; }
+        #canvas { display: none; }
+        
+        .scanner-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+        .scan-frame { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 70%; height: 70%; border: 3px solid var(--primary); border-radius: 16px; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.4); }
+        .scan-line { position: absolute; top: 10%; left: 10%; width: 80%; height: 3px; background: var(--primary); animation: scan 2s linear infinite; border-radius: 3px; }
+        @keyframes scan { 0% { top: 10%; } 50% { top: 90%; } 100% { top: 10%; } }
+
+        .file-upload-section { margin: 1.5rem 0; padding: 1.5rem; background: var(--light); border-radius: 16px; border: 2px dashed var(--border); transition: all 0.3s; }
+        .file-upload-section:hover { border-color: var(--primary); background: rgba(99, 102, 241, 0.05); }
+        .file-upload-section.has-file { border-color: var(--success); background: rgba(16, 185, 129, 0.1); }
+        .file-input { display: none; }
+        .file-input-label { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 24px; background: var(--gradient); color: white; border-radius: 12px; font-weight: 600; cursor: pointer; transition: transform 0.2s; width: 100%; max-width: 250px; }
+        .file-input-label:hover { transform: translateY(-2px); }
+        #fileNameDisplay { display: block; margin-top: 10px; color: var(--success); font-weight: 600; font-size: 0.9rem; min-height: 24px; }
+
+        .scanner-controls { display: flex; gap: 1rem; justify-content: center; margin-bottom: 2rem; }
+        .btn { padding: 12px 24px; background: var(--gradient); color: white; border: none; border-radius: 12px; font-weight: 600; cursor: pointer; transition: 0.3s; display: flex; align-items: center; gap: 8px; flex: 1; justify-content: center; }
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+        .btn-secondary { background: white; color: var(--primary); border: 2px solid var(--primary); }
+        .btn-secondary:hover { background: var(--primary); color: white; }
+        
+        .results-section { background: white; border-radius: 20px; padding: 2rem; box-shadow: var(--shadow); margin-top: 2rem; display: none; }
+        .results-section.active { display: block; }
+        .result-data { background: var(--light); padding: 1rem; border-radius: 12px; word-break: break-all; margin: 1rem 0; }
+        .result-type { background: var(--primary); color: white; padding: 4px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 600; }
+        .result-actions { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; margin-top: 1rem; }
+        .action-btn { padding: 10px 20px; border: 2px solid var(--border); border-radius: 10px; text-decoration: none; color: var(--dark); font-weight: 500; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+        .action-btn:hover { border-color: var(--primary); color: var(--primary); }
+
+        /* Footer & Features from previous response */
+        .features { padding: 4rem 0; background: white; margin: 3rem 0; }
+        .section-title { text-align: center; font-size: 2rem; margin-bottom: 3rem; color: var(--dark); }
+        .features-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 2rem; }
+        .feature-card { background: var(--light); padding: 2rem; border-radius: 16px; text-align: center; transition: transform 0.3s; }
+        .feature-card:hover { transform: translateY(-5px); }
+        .feature-icon { width: 70px; height: 70px; background: var(--gradient); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1.5rem; color: white; font-size: 1.8rem; }
+        
+        footer { background: var(--dark); color: white; padding: 3rem 0 2rem; margin-top: auto; }
+        .footer-content { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 2rem; margin-bottom: 2rem; }
+        .footer-column h3 { font-size: 1.2rem; margin-bottom: 1.5rem; position: relative; padding-bottom: 10px; }
+        .footer-column h3::after { content: ''; position: absolute; left: 0; bottom: 0; width: 40px; height: 3px; background: var(--primary); }
+        .footer-links { list-style: none; }
+        .footer-links li { margin-bottom: 10px; }
+        .footer-links a { color: #cbd5e1; text-decoration: none; transition: color 0.3s; }
+        .footer-links a:hover { color: white; }
+        .copyright { text-align: center; padding-top: 2rem; border-top: 1px solid #334155; color: #94a3b8; font-size: 0.9rem; }
+
+        .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--dark); color: white; padding: 12px 20px; border-radius: 25px; z-index: 1000; display: none; align-items: center; gap: 8px; }
+        .toast.show { display: flex; animation: slideUp 0.3s ease; }
+        @keyframes slideUp { from { transform: translate(-50%, 20px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
+
+        @media (max-width: 768px) {
+            .nav-links { display: none; }
+            .mobile-menu { display: block; }
+            .hero h1 { font-size: 1.8rem; }
+            .scanner-container { padding: 1rem; }
+            .btn { width: 100%; }
+        }
+        @media (prefers-color-scheme: dark) {
+            :root { --light: #0f172a; --dark: #f8fafc; --border: #334155; }
+            .scanner-container, .results-section, .features, header { background: #1e293b; color: var(--dark); }
+            .result-data, .action-btn, .file-upload-section, .feature-card { background: #334155; color: white; border-color: #475569; }
+            .feature-card h3 { color: white; }
+            .section-title { color: white; }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="container">
+            <nav class="navbar">
+                <div class="logo"><i class="fas fa-camera"></i><span>QRScan Pro</span></div>
+                <div class="nav-links">
+                    <a href="#" class="active">Scanner</a>
+                    <a href="#">Generator</a>
+                    <a href="#">History</a>
+                    <a href="#">Settings</a>
+                </div>
+                <button class="mobile-menu"><i class="fas fa-bars"></i></button>
+            </nav>
+        </div>
+    </header>
+
+    <section class="hero">
+        <div class="container">
+            <h1>Advanced QR Code Scanner</h1>
+            <p>Scan any QR code instantly with your camera or upload an image.</p>
+        </div>
+    </section>
+
+    <section class="scanner-section">
+        <div class="container">
+            <div class="scanner-container">
+                <h2 class="scanner-title"><i class="fas fa-qrcode"></i> QR Code Scanner</h2>
+                
+                <div class="scanner-wrapper">
+                    <video id="video" playsinline></video>
+                    <canvas id="canvas"></canvas>
+                    <div class="scanner-overlay">
+                        <div class="scan-frame"></div>
+                        <div class="scan-line"></div>
+                    </div>
+                </div>
+                
+                <div class="file-upload-section" id="fileUploadSection">
+                    <p style="margin-bottom: 10px;">Select an image first, then click Start</p>
+                    <input type="file" id="fileInput" class="file-input" accept="image/*">
+                    <label for="fileInput" class="file-input-label">
+                        <i class="fas fa-folder-open"></i> Choose Image
+                    </label>
+                    <span id="fileNameDisplay"></span>
+                </div>
+                
+                <div class="scanner-controls">
+                    <button class="btn" id="startScanner"><i class="fas fa-camera"></i> Start Scanner</button>
+                    <button class="btn btn-secondary" id="stopScanner" disabled><i class="fas fa-stop"></i> Stop / Reset</button>
+                </div>
+                
+                <div class="results-section" id="resultsSection">
+                    <h3 class="scanner-title"><i class="fas fa-check-circle" style="color: var(--success)"></i> Result Found</h3>
+                    <div class="result-data">
+                        <span class="result-type" id="resultType">TEXT</span>
+                        <p id="resultText" style="margin-top: 10px; font-size: 1.1rem;"></p>
+                    </div>
+                    <div class="result-actions" id="resultActions"></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="features">
+        <div class="container">
+            <h2 class="section-title">Why Choose QRScan Pro?</h2>
+            <div class="features-grid">
+                <div class="feature-card">
+                    <div class="feature-icon"><i class="fas fa-bolt"></i></div>
+                    <h3>Lightning Fast</h3>
+                    <p>Scan QR codes instantly with our optimized scanning algorithm.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon"><i class="fas fa-shield-alt"></i></div>
+                    <h3>100% Private</h3>
+                    <p>All processing happens locally in your browser. Data never leaves your device.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon"><i class="fas fa-mobile-alt"></i></div>
+                    <h3>Mobile Optimized</h3>
+                    <p>Works perfectly on all devices - smartphones, tablets, and desktop.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <footer>
+        <div class="container">
+            <div class="footer-content">
+                <div class="footer-column">
+                    <h3>QRScan Pro</h3>
+                    <p>The most advanced QR code scanner with premium features and privacy protection.</p>
+                </div>
+                <div class="footer-column">
+                    <h3>Quick Links</h3>
+                    <ul class="footer-links">
+                        <li><a href="#">Scanner</a></li>
+                        <li><a href="#">Generator</a></li>
+                        <li><a href="#">Privacy Policy</a></li>
+                    </ul>
+                </div>
+                <div class="footer-column">
+                    <h3>Contact</h3>
+                    <ul class="footer-links">
+                        <li><a href="#"><i class="fas fa-envelope"></i> support@qrscanpro.com</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="copyright">
+                <p>&copy; 2023 QRScan Pro. All rights reserved.</p>
+            </div>
+        </div>
+    </footer>
+
+    <div class="toast" id="toast">
+        <i class="fas fa-info-circle"></i> <span id="toast-message">Notification</span>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const video = document.getElementById('video');
+            const canvas = document.getElementById('canvas');
+            const startScannerBtn = document.getElementById('startScanner');
+            const stopScannerBtn = document.getElementById('stopScanner');
+            const fileInput = document.getElementById('fileInput');
+            const fileUploadSection = document.getElementById('fileUploadSection');
+            const fileNameDisplay = document.getElementById('fileNameDisplay');
+            const resultsSection = document.getElementById('resultsSection');
+            const resultText = document.getElementById('resultText');
+            const resultType = document.getElementById('resultType');
+            const resultActions = document.getElementById('resultActions');
+            const toast = document.getElementById('toast');
+            
+            let stream = null;
+            let scanning = false;
+            let selectedFile = null; // নতুন ভেরিয়েবল ফাইল স্টোর করার জন্য
+            const canvasContext = canvas.getContext('2d');
+            
+            // টোস্ট নোটিফিকেশন
+            function showToast(message, type = 'success') {
+                const icon = toast.querySelector('i');
+                icon.className = type === 'error' ? 'fas fa-exclamation-circle' : 'fas fa-check-circle';
+                document.getElementById('toast-message').textContent = message;
+                toast.classList.add('show');
+                setTimeout(() => toast.classList.remove('show'), 3000);
+            }
+
+            // URL চেক
+            function isValidURL(string) {
+                try { new URL(string); return true; } catch (_) { return false; }
+            }
+
+            // ফলাফল প্রদর্শন
+            function displayResult(data) {
+                stopScanner();
+                resultsSection.classList.add('active');
+                resultText.textContent = data;
+                
+                if (isValidURL(data)) {
+                    resultType.textContent = 'URL';
+                    resultActions.innerHTML = `
+                        <a href="${data}" target="_blank" class="action-btn"><i class="fas fa-external-link-alt"></i> Open Link</a>
+                        <button class="action-btn" onclick="navigator.clipboard.writeText('${data}'); showToast('Copied to clipboard')"><i class="fas fa-copy"></i> Copy</button>
+                    `;
+                } else {
+                    resultType.textContent = 'TEXT';
+                    resultActions.innerHTML = `
+                        <button class="action-btn" onclick="navigator.clipboard.writeText('${data}'); showToast('Copied to clipboard')"><i class="fas fa-copy"></i> Copy Text</button>
+                        <a href="https://www.google.com/search?q=${encodeURIComponent(data)}" target="_blank" class="action-btn"><i class="fab fa-google"></i> Search</a>
+                    `;
+                }
+                
+                resultsSection.scrollIntoView({ behavior: 'smooth' });
+                showToast('QR Code Scanned Successfully!');
+                resetFileSelection(); // স্ক্যান শেষ হলে ফাইল সিলেকশন রিসেট হবে
+            }
+
+            // ফাইল সিলেকশন রিসেট করার ফাংশন
+            function resetFileSelection() {
+                selectedFile = null;
+                fileInput.value = '';
+                fileNameDisplay.textContent = '';
+                fileUploadSection.classList.remove('has-file');
+                startScannerBtn.innerHTML = '<i class="fas fa-camera"></i> Start Scanner';
+            }
+
+            // ক্যামেরা চালু করা
+            async function startCamera() {
+                try {
+                    resultsSection.classList.remove('active');
+                    stream = await navigator.mediaDevices.getUserMedia({ 
+                        video: { facingMode: 'environment' } 
+                    });
+                    video.srcObject = stream;
+                    video.setAttribute("playsinline", true);
+                    await video.play();
+                    
+                    canvas.width = video.videoWidth;
+                    canvas.height = video.videoHeight;
+                    
+                    startScannerBtn.disabled = true;
+                    stopScannerBtn.disabled = false;
+                    scanning = true;
+                    
+                    showToast('Camera started. Point at a QR code.');
+                    requestAnimationFrame(scanQRCode);
+                } catch (error) {
+                    console.error(error);
+                    showToast('Camera access denied or not supported.', 'error');
+                }
+            }
+
+            // সিলেক্ট করা ফাইল স্ক্যান করা
+            function scanSelectedFile() {
+                if (!selectedFile) return;
+
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    const img = new Image();
+                    img.onload = function() {
+                        canvas.width = img.width;
+                        canvas.height = img.height;
+                        canvasContext.drawImage(img, 0, 0);
+                        
+                        const imageData = canvasContext.getImageData(0, 0, canvas.width, canvas.height);
+                        const code = jsQR(imageData.data, imageData.width, imageData.height);
+                        
+                        if (code) {
+                            displayResult(code.data);
+                        } else {
+                            showToast('No QR code found in the image.', 'error');
+                            resetFileSelection();
+                        }
+                    };
+                    img.src = event.target.result;
+                };
+                reader.readAsDataURL(selectedFile);
+            }
+
+            // মেইন বাটন অ্যাকশন (Start Scanner)
+            startScannerBtn.addEventListener('click', function() {
+                if (selectedFile) {
+                    // যদি ফাইল সিলেক্ট করা থাকে, ফাইল স্ক্যান করবে
+                    scanSelectedFile();
+                } else {
+                    // যদি ফাইল না থাকে, ক্যামেরা চালু করবে
+                    startCamera();
+                }
+            });
+
+            // স্টপ বাটন
+            stopScannerBtn.addEventListener('click', stopScanner);
+
+            function stopScanner() {
+                if (stream) {
+                    stream.getTracks().forEach(track => track.stop());
+                    stream = null;
+                }
+                video.srcObject = null;
+                startScannerBtn.disabled = false;
+                stopScannerBtn.disabled = true;
+                scanning = false;
+                resetFileSelection(); // রিসেট করলে ফাইল এবং ক্যামেরা দুটোই ক্লিয়ার হবে
+                showToast('Scanner stopped');
+            }
+
+            // ক্যামেরা স্ক্যান লুপ
+            function scanQRCode() {
+                if (!scanning) return;
+
+                if (video.readyState === video.HAVE_ENOUGH_DATA) {
+                    canvas.height = video.videoHeight;
+                    canvas.width = video.videoWidth;
+                    canvasContext.drawImage(video, 0, 0, canvas.width, canvas.height);
+                    
+                    const imageData = canvasContext.getImageData(0, 0, canvas.width, canvas.height);
+                    const code = jsQR(imageData.data, imageData.width, imageData.height, {
+                        inversionAttempts: "dontInvert",
+                    });
+
+                    if (code) {
+                        displayResult(code.data);
+                        return;
+                    }
+                }
+                requestAnimationFrame(scanQRCode);
+            }
+
+            // ফাইল ইনপুট চেঞ্জ হ্যান্ডলার (শুধু ফাইল স্টোর করবে, স্ক্যান করবে না)
+            fileInput.addEventListener('change', function(e) {
+                const file = e.target.files[0];
+                if (!file) return;
+
+                selectedFile = file;
+                fileNameDisplay.textContent = `Selected: ${file.name}`;
+                fileUploadSection.classList.add('has-file');
+                
+                // বাটন টেক্সট পরিবর্তন করে ইউজারকে বোঝানো যে এখন ইমেজ স্ক্যান হবে
+                startScannerBtn.innerHTML = '<i class="fas fa-file-image"></i> Scan Selected Image';
+                
+                // আগের রেজাল্ট হাইড করা
+                resultsSection.classList.remove('active');
+                
+                showToast('Image selected. Click "Scan Selected Image" to process.');
+            });
+        });
+    </script>
+</body>
+</html>
